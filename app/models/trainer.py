@@ -120,8 +120,26 @@ class ModelTrainer:
                 continue
                 
             # Prepare training data
-            X = historical_data.drop(['date', 'historical_quantity', 'historical_revenue'], axis=1, errors='ignore')
-            y = historical_data['historical_quantity']
+                    # --- numeric-only feature selection (safe) ---
+            # Predicting demand: target is historical_quantity (adjust if different)
+            target_col = "historical_quantity"
+
+            # Select only numeric columns from historical_data
+            numeric_cols = historical_data.select_dtypes(include=["number"]).columns.tolist()
+
+            # If the target is numeric and present in numeric_cols, remove it from X
+            if target_col in numeric_cols:
+                numeric_cols.remove(target_col)
+
+            # Safety: ensure we have at least one numeric feature
+            if len(numeric_cols) == 0:
+                raise ValueError("No numeric features available for training. Check feature engineering output.")
+
+            # Build X and y and fill numeric NaNs with 0 (simple fallback)
+            X = historical_data[numeric_cols].fillna(0)
+            y = historical_data[target_col]
+            # --- end numeric-only selection ---
+
             
             # Try to keep track of datetime index for time series models
             dates = historical_data['date']
@@ -346,9 +364,28 @@ class ModelTrainer:
                 continue
             
             # For price optimization, we model quantity as a function of price and other variables
-            X = historical_data.drop(['date', 'historical_quantity', 'historical_revenue'] + 
-                                    [c for c in historical_data.columns if c.startswith('quantity_ma_')], 
-                                    axis=1, errors='ignore')
+            # --- ensure X contains ONLY numeric features (no object/category columns) ---
+            # start from everything except the obvious columns we don't want
+            X_all = historical_data.drop(['date', 'historical_quantity', 'historical_revenue'], axis=1, errors='ignore')
+
+            # keep numeric dtypes only
+            numeric_cols = X_all.select_dtypes(include=["number"]).columns.tolist()
+
+            # remove the target from feature list if it sneaks in
+            if 'historical_quantity' in numeric_cols:
+                numeric_cols.remove('historical_quantity')
+
+            # final feature matrix (fill missing values)
+            X = X_all[numeric_cols].fillna(0)
+
+            # debug/logging — prints shapes and the first few columns for visibility
+            logger.info("Training product %s: X shape=%s, y shape=%s, numeric_cols=%s",
+                        product_id if 'product_id' in locals() else 'unknown',
+                        getattr(X, 'shape', None),
+                        getattr(historical_data, 'shape', None) and historical_data['historical_quantity'].shape,
+                        numeric_cols[:40])
+            
+
             y = historical_data['historical_quantity']
             
             # Make sure price is included as a feature

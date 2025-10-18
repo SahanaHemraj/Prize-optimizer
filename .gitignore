@@ -9,6 +9,7 @@ build/
 *.egg-info/
 
 # Virtual environments
+.venv/
 venv/
 env/
 ENV/
@@ -36,4 +37,15 @@ ENV/
 Thumbs.db
 
 # Logs
-*.log 
+*.log
+
+# Backup and temporary files
+*.bak
+
+# Local prediction outputs
+predictions.csv
+predictions_old.csv
+predictions_clean.csv
+
+# Python notebook checkpoints
+.ipynb_checkpoints/

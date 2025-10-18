@@ -403,7 +403,17 @@ class FeatureEngineer:
         # For the forecast period, we need to fill in price
         # For simplicity, we'll use the most recent price, but this could be adjusted
         if 'historical_price' in historical_features.columns:
-            most_recent_price = historical_features.loc[historical_features['historical_price'].notna(), 'historical_price'].iloc[-1]
+            price_series = historical_features.loc[
+                historical_features['historical_price'].notna(),
+                'historical_price'
+            ]
+
+            if price_series.empty:
+                logger.warning(f"No historical prices available for product {product_id}; setting most_recent_price = NaN")
+                most_recent_price = np.nan
+            else:
+                most_recent_price = price_series.iloc[-1]
+
             forecast_features['historical_price'] = most_recent_price
         
         # Forward fill any missing values in the forecast features
